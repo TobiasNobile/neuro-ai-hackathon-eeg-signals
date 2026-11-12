@@ -20,7 +20,7 @@ env:
   #       xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
   #  It is not a password. It only works from this repository, on main.
   # ─────────────────────────────────────────────────────────────────────
-  HABS_KEY: "PASTE-YOUR-TEAM-KEY-HERE"
+  HABS_KEY: "8842b1c1-bb8f-45bc-9878-e845aa5857c8"
 
   # The same for every team. Leave these alone.
   HABS_TENANT_ID: 6fc0e479-449c-4700-b89c-7c4848058e30
