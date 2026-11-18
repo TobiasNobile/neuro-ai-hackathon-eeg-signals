@@ -4,3 +4,9 @@ out/
 __pycache__/
 *.pyc
 data/
+data/
+
+
+# Jupyter Notebook - fichiers temporaires
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
