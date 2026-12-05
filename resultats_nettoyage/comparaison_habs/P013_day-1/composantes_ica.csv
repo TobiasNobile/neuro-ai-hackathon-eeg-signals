@@ -1,0 +1,31 @@
+composante,classe,probabilite,retiree
+0,brain,0.73,False
+1,brain,0.42,False
+2,brain,0.47,False
+3,heart beat,0.69,False
+4,heart beat,0.65,False
+5,heart beat,0.99,True
+6,brain,0.9,False
+7,heart beat,0.47,False
+8,eye blink,1.0,True
+9,brain,0.51,False
+10,other,0.39,False
+11,brain,0.55,False
+12,brain,0.44,False
+13,brain,1.0,False
+14,eye blink,0.82,True
+15,heart beat,0.53,False
+16,brain,0.96,False
+17,brain,0.52,False
+18,brain,0.75,False
+19,brain,0.91,False
+20,brain,0.57,False
+21,other,0.46,False
+22,heart beat,0.52,False
+23,eye blink,0.74,False
+24,other,0.48,False
+25,other,0.42,False
+26,other,0.61,False
+27,other,0.34,False
+28,other,0.62,False
+29,eye blink,0.91,True
