@@ -1,31 +1,3 @@
-"""Comparer 3 versions de l'EEG : brut, nettoyé par HABS (PREPROCESSED) et nettoyé par nous.
-
-Question : chaque nettoyage enlève-t-il les YEUX ? Et les MUSCLES ?
-
-Les 3 versions (mêmes électrodes partout : T9 et T10 sont retirées, puisqu'elles n'existent pas dans PREPROCESSED) :
-  « brut »   : CURATED, coupe-bande 50 Hz + filtre 0,5-48 Hz + référence moyenne (comme HABS, mais sans ICA)
-  « HABS »   : PREPROCESSED, le nettoyage des organisateurs (filtre, référence moyenne, ICA + ICLabel)
-  « nous »   : notre nettoyage classique (nettoyage_classique.py)
-
-Comment on mesure, sur la tâche artefact (on sait quand il y a un artefact) :
-  YEUX    = puissance 1-4 Hz sur les électrodes de devant (Fp1, Fp2, AF7, AF8, F9, F10),
-            pendant « clignements » et « yeux gauche-droite », divisée par la même chose au repos ;
-  MUSCLES = puissance 30-40 Hz sur les 6 électrodes les plus touchées par la mâchoire (choisies sur le brut),
-            pendant « mâchoire » et « avaler », divisée par la même chose au repos.
-  Un rapport de 1 = comme au repos : l'artefact a disparu. Plus il est grand, plus il en reste.
-  (30-40 Hz : la seule bande commune aux 3 versions, puisque PREPROCESSED est coupé à 48 Hz et le nôtre à 45 Hz.)
-
-Sur la tâche vidéo (si elle est téléchargée en CURATED et PREPROCESSED) :
-  pour chaque vidéo, puissance 30-40 Hz sur les électrodes « muscles », dans chaque version.
-  Si un nettoyage enlevait les muscles, ses valeurs ne suivraient plus celles du brut :
-  une corrélation proche de 1 entre « brut » et une version nettoyée = les muscles sont restés.
-
-Usage (depuis la racine du projet ; le fichier PREPROCESSED doit être téléchargé au même endroit,
-avec PREPROCESSED à la place de CURATED) :
-    python nour-preprocessing/comparer_habs.py data/CURATED/P002
-    python nour-preprocessing/comparer_habs.py data/CURATED          (tous)
-Sorties dans resultats_nettoyage/comparaison_habs/
-"""
 import argparse
 import sys
 from pathlib import Path
@@ -39,7 +11,7 @@ from scipy.stats import spearmanr
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import nettoyage_classique as nc  # noqa: E402  (nos fonctions de nettoyage)
+import nettoyage_classique as nc
 
 FS = nc.FS_FINAL
 YEUX = ["Fp1", "Fp2", "AF7", "AF8", "F9", "F10"]
@@ -75,7 +47,6 @@ def version_nous(bdf, dossier):
 
 
 def puissance(raw, canaux, t0, t1, bas, haut):
-    """Puissance moyenne entre bas et haut Hz sur les canaux donnés, de t0 à t1 (s)."""
     canaux = [c for c in canaux if c in raw.ch_names]
     x = raw.get_data(picks=canaux, tmin=t0, tmax=t1)
     psd, f = mne.time_frequency.psd_array_welch(x, FS, fmin=bas, fmax=haut, n_fft=FS, verbose=False)
@@ -126,7 +97,6 @@ def main():
             print("   pas de bloc mâchoire, ignoré")
             continue
 
-        # Électrodes « muscles » : les 6 plus touchées par la mâchoire, choisies une fois sur le brut
         r0, r1 = fenetre(D["brut"], "repos")
         m0, m1 = fenetre(D["brut"], "machoire")
         rapport = puissance_par_canal(V["brut"], m0, m1, 30, 40) / puissance_par_canal(V["brut"], r0, r1, 30, 40)
@@ -158,7 +128,6 @@ def main():
         for (consigne, v), val in tab.stack().items():
             ligne[f"{consigne}_{v}"] = val
 
-        # Figure : barres par consigne et par version
         fig, ax = plt.subplots(figsize=(10, 4.5))
         consignes = [c for c in ["clignements", "yeux_gauche_droite", "machoire", "avaler"] if c in tab.index]
         x = np.arange(len(consignes))
@@ -175,7 +144,6 @@ def main():
         fig.savefig(dossier / "artefact_comparaison.png", dpi=120)
         plt.close(fig)
 
-        # Figure : la consigne « mâchoire » dans les 3 versions
         canaux = [c for c in ["Fp1", "F7", "F8", muscles[0], muscles[1], "C3", "Pz", "O1"] if c in V["brut"].ch_names]
         canaux = list(dict.fromkeys(canaux))
         fig, ax = plt.subplots(1, 3, figsize=(16, 5.5), sharey=True)
@@ -190,7 +158,6 @@ def main():
         fig.savefig(dossier / "machoire_3_versions.png", dpi=110)
         plt.close(fig)
 
-        # Vidéos (si les deux versions sont téléchargées)
         vid = Path(str(bdf).replace("task-artefact", "task-emotion-video"))
         vid_pre = Path(str(vid).replace("CURATED", "PREPROCESSED"))
         if vid.exists() and vid_pre.exists():
@@ -201,7 +168,6 @@ def main():
             vids = nc.videos(vid, raw0)
             debut_pre = nc.premiers_marqueurs(nc.load_bdf(vid_pre)[0])
             debut_cur = nc.premiers_marqueurs(raw0)
-            # PREPROCESSED est recoupé : on recale ses temps sur un marqueur commun
             commun = next((m for m in debut_cur if m in debut_pre), None)
             decal = (debut_pre[commun] - debut_cur[commun]) if commun else 0.0
             g = {v: [] for v in VERSIONS}

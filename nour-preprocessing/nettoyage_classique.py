@@ -1,43 +1,3 @@
-"""Nettoyage classique de l'EEG + repérage des muscles + découpage par vidéo.
-
-POUR CHAQUE PARTICIPANT (jour 1), le script :
-
-  Tâche ARTEFACT (pour vérifier que le nettoyage et le détecteur de muscles marchent) :
-    nettoie l'EEG, puis regarde ce qui reste pendant les consignes connues
-    (clignements, mâchoire, tête…). C'est notre « vérité terrain ».
-
-  Tâche VIDÉO (pour le classifieur de Théo) :
-    nettoie l'EEG, repère les moments pollués par les muscles, découpe une époque de 10 s par vidéo,
-    et écrit les 3 versions demandées :
-      1. « brut »      : seulement filtré + référence moyenne (la baseline de Delorme 2023)
-      2. « nettoye »   : nettoyage classique complet (mauvaises électrodes + ICA)
-      3. « nettoye_sans_muscles » : la version 2, sans les vidéos trop polluées par les muscles
-                                     (colonne `pollue_muscles` du fichier des vidéos)
-
-LES ÉTAPES DU NETTOYAGE (dans l'ordre, et pourquoi) :
-  1. Garder les 64 électrodes EEG, leur donner leur position sur la tête (montage).
-  2. Détecter les MUSCLES sur le signal à 1 000 Hz, avant de filtrer : les muscles se voient surtout
-     au-dessus de 100 Hz, que le filtre va enlever. (MNE : annotate_muscle_zscore, bande 105-120 Hz,
-     choisie pour éviter les pics du secteur à 100 et 125 Hz.)
-  3. Filtrer de 1 à 100 Hz et couper le secteur (50, 75, 100 Hz) : enlève les dérives lentes
-     et le bruit électrique.
-  4. Rééchantillonner à 250 Hz : 4 fois moins de points, calculs (surtout l'ICA) beaucoup plus rapides.
-  5. Repérer les MAUVAISES ÉLECTRODES (plates ou beaucoup trop bruitées par rapport aux autres)
-     et les reconstruire à partir de leurs voisines (interpolation).
-  6. Passer en RÉFÉRENCE MOYENNE : chaque électrode est mesurée par rapport à la moyenne de toutes.
-  7. ICA : séparer le signal en sources indépendantes ; ICLabel dit si chaque source est du cerveau,
-     des yeux, des muscles, du cœur, du secteur ou du bruit. On retire les sources non cérébrales
-     dont la probabilité dépasse le SEUIL (réglable en haut du fichier).
-  8. Filtrer à 45 Hz pour la version finale (comme les organisateurs, qui coupent à 48 Hz).
-
-Usage (depuis la racine du projet) :
-    python nour-preprocessing/nettoyage_classique.py data/CURATED/P002
-    python nour-preprocessing/nettoyage_classique.py data/CURATED          (tous les participants)
-    python nour-preprocessing/nettoyage_classique.py data/CURATED/P002 --tache artefact
-Sorties dans resultats_nettoyage/<P>_<jour>_<tache>/ et resultats_nettoyage/resume_nettoyage.csv
-
-Il faut :  pip install mne-icalabel onnxruntime python-picard
-"""
 import argparse
 import json
 import sys
@@ -55,20 +15,19 @@ mne.set_log_level("ERROR")
 HERE = Path(__file__).resolve().parent
 ROOT = next(p for p in [HERE, *HERE.parents] if (p / "starting_notebooks").is_dir())
 sys.path.insert(0, str(ROOT / "starting_notebooks"))
-from bdf_loader import load_bdf  # noqa: E402
+from bdf_loader import load_bdf
 
-# ------------------------------------------------------------------ réglages (modifiables)
-FS_FINAL = 250                       # fréquence après rééchantillonnage
-FILTRE_ICA = (1.0, 100.0)            # filtre utilisé pour l'ICA (ICLabel est entraîné sur 1-100 Hz)
-FILTRE_FINAL = (1.0, 45.0)           # filtre de la version finale
-SECTEUR = [50, 75, 100]              # pics du secteur à couper (multiples de 25 Hz vus dans ces données)
-N_COMPOSANTES = 30                   # nombre de sources pour l'ICA
-SEUILS_ICLABEL = {                   # on retire une source si ICLabel en est sûr à ce point
+FS_FINAL = 250
+FILTRE_ICA = (1.0, 100.0)
+FILTRE_FINAL = (1.0, 45.0)
+SECTEUR = [50, 75, 100]
+N_COMPOSANTES = 30
+SEUILS_ICLABEL = {
     "eye blink": 0.75, "muscle artifact": 0.75, "heart beat": 0.75,
     "line noise": 0.75, "channel noise": 0.75,
-}                                    # (les organisateurs : 0,75 pour les yeux, 0,90 pour le reste)
-MUSCLE_Z = 4.0                       # seuil du détecteur de muscles (z-score)
-MUSCLE_POLLUE = 0.20                 # une vidéo est « polluée » si plus de 20 % de son temps est musculaire
+}
+MUSCLE_Z = 4.0
+MUSCLE_POLLUE = 0.20
 DUREE_VIDEO = 10.0
 BANDES = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 13), "beta": (13, 30), "gamma": (30, 45)}
 CONSIGNES = {"repos": ("10000", "10001"), "clignements": ("10006", "10007"),
@@ -78,9 +37,7 @@ CONSIGNES = {"repos": ("10000", "10001"), "clignements": ("10006", "10007"),
 SORTIE = ROOT / "resultats_nettoyage"
 
 
-# ------------------------------------------------------------------ outils
 def premiers_marqueurs(raw):
-    """Instant de la PREMIÈRE occurrence de chaque marqueur (le marqueur de repos apparaît deux fois)."""
     debut = {}
     for a in raw.annotations:
         debut.setdefault(str(a["description"]), float(a["onset"]))
@@ -88,7 +45,6 @@ def premiers_marqueurs(raw):
 
 
 def videos(bdf, raw):
-    """Début (s), émotion et notes de chaque vidéo, d'après metadata.json."""
     participant, jour = bdf.name.split("_")[:2]
     tache = bdf.name.split("_task-")[1].replace("_multimodal.bdf", "")
     meta = json.loads((bdf.parent / f"{participant}_{jour}_metadata.json").read_text(encoding="utf-8"))
@@ -111,13 +67,7 @@ def montage(raw):
 
 
 def mauvaises_electrodes(raw):
-    """Électrodes plates ou beaucoup plus bruitées que les autres.
-    On mesure l'écart-type de chaque électrode par fenêtres de 1 s, et on prend la MÉDIANE des fenêtres :
-    les clignements et les mouvements des yeux, courts et fréquents, ne gonflent alors pas les électrodes
-    de devant (Fp1, Fp2, AF7, AF8…), qui sont normalement les plus touchées par les yeux.
-    Une électrode est mauvaise si elle est plate (< 0,5 µV) ou si son niveau habituel dépasse de plus de
-    4 écarts robustes celui des autres électrodes."""
-    x = raw.copy().filter(1, 40).get_data() * 1e6           # en µV
+    x = raw.copy().filter(1, 40).get_data() * 1e6
     fs = int(raw.info["sfreq"])
     n = x.shape[1] // fs
     fen = x[:, :n * fs].reshape(x.shape[0], n, fs).std(axis=2)
@@ -132,7 +82,6 @@ def mauvaises_electrodes(raw):
 
 
 def part_muscle(annot, t0, t1):
-    """Part du temps entre t0 et t1 annotée « muscle »."""
     total = 0.0
     for a in annot:
         if a["description"] != "BAD_muscle":
@@ -143,18 +92,16 @@ def part_muscle(annot, t0, t1):
 
 
 def puissances(epochs):
-    """log-puissance par bande et par électrode, pour chaque époque (table prête pour un classifieur)."""
     psd = epochs.compute_psd(method="welch", fmin=1, fmax=45, n_fft=int(2 * FS_FINAL))
     p, f = psd.get_data(return_freqs=True)
     cols = {}
     for nom, (lo, hi) in BANDES.items():
-        m = np.log10(p[:, :, (f >= lo) & (f < hi)].mean(axis=2) * 1e12)   # en log10(µV²/Hz)
+        m = np.log10(p[:, :, (f >= lo) & (f < hi)].mean(axis=2) * 1e12)
         for j, ch in enumerate(epochs.ch_names):
             cols[f"{ch}_{nom}"] = m[:, j]
     return pd.DataFrame(cols)
 
 
-# ------------------------------------------------------------------ nettoyage d'un fichier
 def nettoyer(bdf, dossier):
     raw0, _, _ = load_bdf(bdf)
     debut = premiers_marqueurs(raw0)
@@ -163,18 +110,15 @@ def nettoyer(bdf, dossier):
     montage(raw)
     infos = {"electrodes": len(eeg), "duree_min": round(raw.times[-1] / 60, 1)}
 
-    # 2. Muscles, détectés à 1 000 Hz avant tout filtre
     annot_muscle, score_muscle = mne.preprocessing.annotate_muscle_zscore(
         raw, ch_type="eeg", threshold=MUSCLE_Z, min_length_good=0.2, filter_freq=(105, 120))
     infos["muscle_pct_du_temps"] = round(100 * sum(annot_muscle.duration) / raw.times[-1], 1)
 
-    # 3-4. Filtre, secteur, rééchantillonnage
     raw.notch_filter(SECTEUR)
     raw.filter(*FILTRE_ICA)
     raw.resample(FS_FINAL)
-    brut = raw.copy()                                      # gardé pour la version « brut »
+    brut = raw.copy()
 
-    # 5. Mauvaises électrodes
     mauvaises, z = mauvaises_electrodes(raw)
     raw.info["bads"] = mauvaises
     if mauvaises:
@@ -182,11 +126,9 @@ def nettoyer(bdf, dossier):
     infos["mauvaises_electrodes"] = " ".join(mauvaises)
     infos["nb_mauvaises"] = len(mauvaises)
 
-    # 6. Référence moyenne (après avoir réparé les mauvaises électrodes)
     raw.set_eeg_reference("average")
     brut.set_eeg_reference("average")
 
-    # 7. ICA + ICLabel
     from mne_icalabel import label_components
     ica = mne.preprocessing.ICA(n_components=min(N_COMPOSANTES, len(eeg) - len(mauvaises) - 1),
                                 method="picard", fit_params=dict(ortho=False, extended=True),
@@ -204,13 +146,11 @@ def nettoyer(bdf, dossier):
         infos[f"ica_retirees_{classe.replace(' ', '_')}"] = int(((comp.classe == classe) & comp.retiree).sum())
     infos["ica_retirees_total"] = len(retirees)
 
-    # 8. Filtre final
     brut.filter(*FILTRE_FINAL)
     nettoye.filter(*FILTRE_FINAL)
     for r in (brut, nettoye):
         r.set_annotations(annot_muscle + raw0.annotations)
 
-    # Figures communes
     fig, ax = plt.subplots(1, 2, figsize=(13, 4), sharey=True)
     for a, r, titre in [(ax[0], brut, "brut (filtre + référence)"), (ax[1], nettoye, "nettoyé (+ électrodes + ICA)")]:
         psd = r.compute_psd(fmin=1, fmax=45)
@@ -249,7 +189,6 @@ def figure_extrait(brut, nettoye, t0, t1, titre, fichier, canaux=("Fp1", "Fp2", 
     plt.close(fig)
 
 
-# ------------------------------------------------------------------ programme principal
 def main():
     global SORTIE
     ap = argparse.ArgumentParser()
@@ -289,7 +228,6 @@ def main():
         print(f"   muscles : {infos['muscle_pct_du_temps']} % du temps")
 
         if tache == "artefact":
-            # Vérité terrain : part du temps « muscle » pendant chaque consigne
             verif = []
             for consigne, (c0, c1) in CONSIGNES.items():
                 if c0 in debut and c1 in debut:
@@ -310,7 +248,6 @@ def main():
                                    dossier / f"extrait_{consigne}.png")
 
         else:
-            # Vidéos : époques de 10 s, 3 versions, mesures prêtes pour le classifieur
             vids = videos(bdf, raw0)
             vids["muscle_pct"] = [round(100 * part_muscle(annot_muscle, t, t + DUREE_VIDEO), 1) for t in vids.debut_s]
             vids["pollue_muscles"] = vids.muscle_pct > 100 * MUSCLE_POLLUE

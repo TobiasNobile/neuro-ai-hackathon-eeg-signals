@@ -1,0 +1,31 @@
+composante,classe,probabilite,retiree
+0,brain,0.6,False
+1,brain,0.95,False
+2,brain,0.7,False
+3,brain,0.93,False
+4,brain,0.54,False
+5,brain,0.91,False
+6,brain,0.94,False
+7,brain,0.99,False
+8,brain,0.99,False
+9,brain,0.98,False
+10,other,0.47,False
+11,other,0.41,False
+12,brain,0.95,False
+13,brain,0.58,False
+14,brain,0.89,False
+15,brain,0.85,False
+16,brain,0.47,False
+17,brain,0.55,False
+18,other,0.87,False
+19,other,0.58,False
+20,eye blink,0.99,True
+21,other,0.57,False
+22,brain,0.89,False
+23,brain,0.46,False
+24,brain,0.51,False
+25,other,0.85,False
+26,other,0.39,False
+27,other,0.7,False
+28,muscle artifact,0.38,False
+29,eye blink,0.63,False
