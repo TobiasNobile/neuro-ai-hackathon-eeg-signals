@@ -1,0 +1,31 @@
+composante,classe,probabilite,retiree
+0,eye blink,1.0,True
+1,eye blink,1.0,True
+2,eye blink,0.85,True
+3,eye blink,0.97,True
+4,brain,0.97,False
+5,brain,1.0,False
+6,channel noise,0.92,True
+7,brain,0.95,False
+8,brain,0.95,False
+9,brain,0.56,False
+10,brain,0.61,False
+11,eye blink,0.96,True
+12,brain,0.52,False
+13,brain,0.48,False
+14,muscle artifact,0.63,False
+15,brain,0.43,False
+16,brain,0.73,False
+17,channel noise,0.67,False
+18,brain,0.8,False
+19,eye blink,0.99,True
+20,eye blink,0.41,False
+21,brain,0.55,False
+22,heart beat,0.41,False
+23,other,0.59,False
+24,brain,0.72,False
+25,other,0.82,False
+26,eye blink,0.33,False
+27,channel noise,0.42,False
+28,other,0.5,False
+29,brain,0.62,False

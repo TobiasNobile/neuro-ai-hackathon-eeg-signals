@@ -1,0 +1,11 @@
+participant,jour,tache,electrodes,duree_min,muscle_pct_du_temps,mauvaises_electrodes,nb_mauvaises,ica_retirees_eye_blink,ica_retirees_muscle_artifact,ica_retirees_heart_beat,ica_retirees_line_noise,ica_retirees_channel_noise,ica_retirees_total,muscle_pct_machoire,muscle_pct_repos,videos,videos_polluees
+P002,day-1,artefact,64,3.6,8.8,,0,5,0,0,0,0,5,1.4,7.9,,
+P002,day-1,emotion-video,64,12.5,5.8,,0,6,1,0,0,0,7,,,36.0,3.0
+P005,day-1,artefact,64,3.6,7.9,,0,5,0,0,0,1,6,1.7,5.4,,
+P005,day-1,emotion-video,64,12.2,5.9,,0,6,0,0,0,1,7,,,36.0,0.0
+P007,day-1,artefact,64,3.6,10.7,,0,6,2,0,0,0,8,93.2,8.6,,
+P007,day-1,emotion-video,64,12.2,8.9,,0,8,1,0,0,0,9,,,36.0,1.0
+P013,day-1,artefact,64,3.6,4.2,,0,1,0,0,0,0,1,0.0,0.4,,
+P013,day-1,emotion-video,64,14.9,20.0,,0,3,0,1,0,0,4,,,36.0,7.0
+P026,day-1,artefact,64,3.6,7.2,,0,4,1,0,0,1,6,80.3,14.9,,
+P026,day-1,emotion-video,64,11.5,15.5,,0,5,0,1,0,0,6,,,36.0,15.0

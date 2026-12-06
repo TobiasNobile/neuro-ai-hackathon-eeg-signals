@@ -1,0 +1,13 @@
+version,consigne,mesure,rapport
+brut,clignements,yeux,35.59
+brut,yeux_gauche_droite,yeux,1.04
+brut,machoire,muscles,1.68
+brut,avaler,muscles,2.44
+HABS,clignements,yeux,55.18
+HABS,yeux_gauche_droite,yeux,0.11
+HABS,machoire,muscles,1.69
+HABS,avaler,muscles,2.99
+nous,clignements,yeux,561.51
+nous,yeux_gauche_droite,yeux,1.42
+nous,machoire,muscles,1.89
+nous,avaler,muscles,3.54
